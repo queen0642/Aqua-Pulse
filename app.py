@@ -370,12 +370,18 @@ st.markdown(
         height: 100vh !important;
         width: 380px !important;
         max-width: 90vw !important;
-        background-color: #0B1120 !important;
+        background: linear-gradient(180deg, #090D16 0%, #05070B 100%) !important;
         color: #F8FAFC !important;
-        border-left: 1px solid #1E293B !important;
-        box-shadow: -8px 0 28px rgba(2, 6, 23, 0.45) !important;
+        border-left: 1px solid rgba(34, 211, 238, 0.22) !important;
+        box-shadow: -12px 0 36px rgba(0, 0, 0, 0.65) !important;
         transform: translateX(0) !important;
         z-index: 1000 !important;
+    }
+
+    section[data-testid="stSidebar"] > div:first-child {
+        padding: 1.25rem 1.15rem !important;
+        height: 100% !important;
+        overflow-y: auto !important;
     }
 
     /* Keep main content clear of the fixed right-side panel on desktop */
@@ -408,37 +414,49 @@ st.markdown(
         color: #38BDF8 !important;
     }
 
-    /* Bright high-contrast buttons inside dark sidebar */
+    /* Bright high-contrast pill buttons inside dark sidebar */
     section[data-testid="stSidebar"] button {
-        background: linear-gradient(135deg, #06B6D4, #3B82F6) !important;
-        color: #FFFFFF !important;
-        border: none !important;
-        font-weight: 700 !important;
-        border-radius: 8px !important;
-        box-shadow: 0 2px 10px rgba(6, 182, 212, 0.35) !important;
-        transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+        background: rgba(34, 211, 238, 0.1) !important;
+        color: #22D3EE !important;
+        border: 1px solid rgba(34, 211, 238, 0.35) !important;
+        font-weight: 600 !important;
+        font-size: 0.82rem !important;
+        border-radius: 999px !important;
+        padding: 0.45rem 0.85rem !important;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25) !important;
+        transition: all 0.2s ease !important;
     }
     section[data-testid="stSidebar"] button:hover {
+        background: linear-gradient(135deg, #06B6D4, #3B82F6) !important;
+        color: #FFFFFF !important;
+        border-color: transparent !important;
         transform: translateY(-1px) !important;
-        box-shadow: 0 4px 16px rgba(56, 189, 248, 0.55) !important;
+        box-shadow: 0 4px 16px rgba(34, 211, 238, 0.4) !important;
     }
     section[data-testid="stSidebar"] button p {
-        color: #FFFFFF !important;
+        color: inherit !important;
     }
 
-    /* Dark chat message cards with bright text */
+    /* Glassmorphic chat container & messages */
+    section[data-testid="stSidebar"] div[data-testid="stVerticalBlockBorderWrapper"] {
+        background: rgba(15, 23, 42, 0.45) !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        border-radius: 14px !important;
+    }
     section[data-testid="stSidebar"] div[data-testid="stChatMessage"] {
-        background-color: #162032 !important;
-        border: 1px solid #334155 !important;
-        border-radius: 10px !important;
+        background: rgba(30, 41, 59, 0.65) !important;
+        border: 1px solid rgba(148, 163, 184, 0.15) !important;
+        border-radius: 12px !important;
+        padding: 0.75rem 0.9rem !important;
         color: #F8FAFC !important;
     }
 
-    /* Dark chat input with bright text & send button */
+    /* Sleek dark chat input with cyan glow */
     section[data-testid="stSidebar"] div[data-testid="stChatInput"] {
-        background-color: #1E293B !important;
-        border: 1px solid #38BDF8 !important;
-        border-radius: 10px !important;
+        background-color: #0F172A !important;
+        border: 1px solid rgba(34, 211, 238, 0.35) !important;
+        border-radius: 14px !important;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35) !important;
     }
     section[data-testid="stSidebar"] div[data-testid="stChatInput"] textarea {
         color: #F8FAFC !important;
@@ -480,10 +498,29 @@ st.markdown(
 # 3. Fixed Right-Side Panel: Agentic AI Chatbot
 # ---------------------------------------------------------------------------
 with st.sidebar:
-    st.markdown("### AquaPulse AI Study & Field Guide")
-    st.caption(
-        f"Context: **{selected_lake['name']}** ({selected_date_str}) — "
-        "Ask about water quality indices, risk scores, or field sampling."
+    st.markdown(
+        f"""
+        <div style="
+            background: rgba(34, 211, 238, 0.06);
+            border: 1px solid rgba(34, 211, 238, 0.2);
+            border-radius: 14px;
+            padding: 0.9rem 1rem;
+            margin-bottom: 0.85rem;
+        ">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.3rem;">
+                <span style="font-family:'Plus Jakarta Sans',sans-serif; font-weight:800; font-size:1.05rem; color:#F8FAFC;">
+                    AquaPulse AI
+                </span>
+                <span style="font-size:0.72rem; font-weight:600; color:#22D3EE; background:rgba(34,211,238,0.12); padding:2px 8px; border-radius:999px;">
+                    ● Online
+                </span>
+            </div>
+            <div style="font-size:0.78rem; color:#94A3B8; line-height:1.4;">
+                Inspecting <strong style="color:#E2E8F0;">{selected_lake['name']}</strong> · {selected_date_str}
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
     if "chat_messages" not in st.session_state:
@@ -506,7 +543,7 @@ with st.sidebar:
     if q_col2.button("Where to sample?", use_container_width=True):
         quick_q = "Where should a field team sample first and what parameters should they test?"
 
-    chat_container = st.container(height=360)
+    chat_container = st.container(height=420)
     with chat_container:
         for msg in st.session_state.chat_messages:
             with st.chat_message(msg["role"]):
@@ -717,7 +754,17 @@ with col_map:
         name="Satellite Imagery",
         max_zoom=18,
     ).add_to(m)
+    folium.CircleMarker(
+        location=[selected_lake["lat"], selected_lake["lon"]],
+        radius=12,
+        color=marker_color,
+        fill=True,
+        fill_color=marker_color,
+        fill_opacity=0.75,
+        popup=f"{selected_lake['name']} — {row['risk_level']} Risk ({row['risk_score']:.2f})",
+    ).add_to(m)
     folium.LayerControl().add_to(m)
+    st_folium(m, width=None, height=380, use_container_width=True)
 
 with col_chart:
     st.markdown("**Multi-Sensor Time Series (NDCI, NDTI & Rainfall)**")
