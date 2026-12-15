@@ -178,4 +178,25 @@ def run_lake_agent(
                 continue
             return f"Online AI request failed: `{exc}`"
 
+    # Fallback: dynamically discover an available Gemini model from the API key's ListModels
+    try:
+        for m in client.models.list():
+            name = getattr(m, "name", "") or ""
+            actions = getattr(m, "supported_actions", None) or []
+            if "gemini" in name.lower() and (not actions or "generateContent" in actions):
+                try:
+                    response = client.models.generate_content(
+                        model=name,
+                        contents=contents,
+                        config=config,
+                    )
+                    return _extract_text(response)
+                except Exception as exc:
+                    last_error = exc
+                    if _should_retry_model(exc):
+                        continue
+                    return f"Online AI request failed: `{exc}`"
+    except Exception:
+        pass
+
     return f"Online AI request failed: `{last_error}`"
