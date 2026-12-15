@@ -6,7 +6,9 @@ import plotly.graph_objects as go
 import streamlit as st
 from streamlit_folium import st_folium
 
-from ai_agent import run_lake_agent
+from ai_agent import get_gemini_api_key, load_local_env, run_lake_agent
+
+load_local_env()
 
 st.set_page_config(
     page_title="AquaPulse — Urban Lake Early Warning",
@@ -379,9 +381,31 @@ st.markdown(
     }
 
     section[data-testid="stSidebar"] > div:first-child {
-        padding: 1.25rem 1.15rem !important;
+        padding: 0.75rem 1.15rem 0.75rem 1.15rem !important;
+        height: 100vh !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+    }
+
+    section[data-testid="stSidebar"] div[data-testid="stSidebarUserContent"] {
+        display: flex !important;
+        flex-direction: column !important;
+        flex: 1 1 auto !important;
         height: 100% !important;
-        overflow-y: auto !important;
+        min-height: 0 !important;
+    }
+
+    section[data-testid="stSidebar"] div[data-testid="stSidebarUserContent"] > div {
+        display: flex !important;
+        flex-direction: column !important;
+        flex: 1 1 auto !important;
+        height: 100% !important;
+        min-height: 0 !important;
+    }
+
+    div[data-testid="stSidebarHeader"] {
+        display: none !important;
     }
 
     /* Keep main content clear of the fixed right-side panel on desktop */
@@ -442,6 +466,11 @@ st.markdown(
         background: rgba(15, 23, 42, 0.45) !important;
         border: 1px solid rgba(255, 255, 255, 0.08) !important;
         border-radius: 14px !important;
+        height: calc(100vh - 225px) !important;
+        min-height: calc(100vh - 225px) !important;
+        max-height: calc(100vh - 225px) !important;
+        overflow-y: auto !important;
+        margin-bottom: 0.65rem !important;
     }
     section[data-testid="stSidebar"] div[data-testid="stChatMessage"] {
         background: rgba(30, 41, 59, 0.65) !important;
@@ -498,6 +527,8 @@ st.markdown(
 # 3. Fixed Right-Side Panel: Agentic AI Chatbot
 # ---------------------------------------------------------------------------
 with st.sidebar:
+    status_label = "● Online"
+    status_color = "#22D3EE"
     st.markdown(
         f"""
         <div style="
@@ -511,8 +542,8 @@ with st.sidebar:
                 <span style="font-family:'Plus Jakarta Sans',sans-serif; font-weight:800; font-size:1.05rem; color:#F8FAFC;">
                     AquaPulse AI
                 </span>
-                <span style="font-size:0.72rem; font-weight:600; color:#22D3EE; background:rgba(34,211,238,0.12); padding:2px 8px; border-radius:999px;">
-                    ● Online
+                <span style="font-size:0.72rem; font-weight:600; color:{status_color}; background:rgba(34,211,238,0.12); padding:2px 8px; border-radius:999px;">
+                    {status_label}
                 </span>
             </div>
             <div style="font-size:0.78rem; color:#94A3B8; line-height:1.4;">
@@ -524,16 +555,7 @@ with st.sidebar:
     )
 
     if "chat_messages" not in st.session_state:
-        st.session_state.chat_messages = [
-            {
-                "role": "assistant",
-                "content": (
-                    f"Hi! I'm inspecting **{selected_lake['name']}** on **{selected_date_str}** "
-                    f"(Risk: **{row['risk_level']}**, NDCI P90: **{row['NDCI_p90']:.3f}**). "
-                    "Ask me what any index means or where field teams should sample."
-                ),
-            }
-        ]
+        st.session_state.chat_messages = []
 
     # Quick starter question buttons for students
     q_col1, q_col2 = st.columns(2)
@@ -543,49 +565,61 @@ with st.sidebar:
     if q_col2.button("Where to sample?", use_container_width=True):
         quick_q = "Where should a field team sample first and what parameters should they test?"
 
-    chat_container = st.container(height=420)
+    chat_container = st.container(border=True)
     with chat_container:
+        st.markdown(
+            f"""
+            <div style="
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 0.5rem;
+                margin-bottom: 0.75rem;
+            ">
+                <div style="background:rgba(15,23,42,0.75); border:1px solid rgba(148,163,184,0.15); border-radius:10px; padding:0.55rem 0.7rem;">
+                    <div style="font-size:0.68rem; color:#94A3B8; text-transform:uppercase; letter-spacing:0.04em;">Risk Level</div>
+                    <div style="font-size:0.95rem; font-weight:700; color:#22D3EE;">{row['risk_level']} ({row['risk_score']:.2f})</div>
+                </div>
+                <div style="background:rgba(15,23,42,0.75); border:1px solid rgba(148,163,184,0.15); border-radius:10px; padding:0.55rem 0.7rem;">
+                    <div style="font-size:0.68rem; color:#94A3B8; text-transform:uppercase; letter-spacing:0.04em;">NDCI P90</div>
+                    <div style="font-size:0.95rem; font-weight:700; color:#F8FAFC;">{row['NDCI_p90']:.3f}</div>
+                </div>
+                <div style="background:rgba(15,23,42,0.75); border:1px solid rgba(148,163,184,0.15); border-radius:10px; padding:0.55rem 0.7rem;">
+                    <div style="font-size:0.68rem; color:#94A3B8; text-transform:uppercase; letter-spacing:0.04em;">NDTI P90</div>
+                    <div style="font-size:0.95rem; font-weight:700; color:#F8FAFC;">{row['NDTI_p90']:.3f}</div>
+                </div>
+                <div style="background:rgba(15,23,42,0.75); border:1px solid rgba(148,163,184,0.15); border-radius:10px; padding:0.55rem 0.7rem;">
+                    <div style="font-size:0.68rem; color:#94A3B8; text-transform:uppercase; letter-spacing:0.04em;">3-Day Rain</div>
+                    <div style="font-size:0.95rem; font-weight:700; color:#F8FAFC;">{row['rain_3d']:.1f} mm</div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
         for msg in st.session_state.chat_messages:
             with st.chat_message(msg["role"]):
                 st.markdown(msg["content"])
 
-    user_input = st.chat_input("Ask a question in simple words...")
+    user_input = st.chat_input("Ask a question...")
     active_prompt = quick_q or user_input
 
     if active_prompt:
+        history = list(st.session_state.chat_messages)
         st.session_state.chat_messages.append({"role": "user", "content": active_prompt})
-        answer = run_lake_agent(
-            lake_id=selected_lake["id"],
-            lake_name=selected_lake["name"],
-            zone=selected_lake["zone"],
-            df=df,
-            selected_idx=st.session_state.pass_idx,
-            user_question=active_prompt,
-        )
+        with st.spinner("Thinking…"):
+            answer = run_lake_agent(
+                lake_id=selected_lake["id"],
+                lake_name=selected_lake["name"],
+                zone=selected_lake["zone"],
+                df=df,
+                selected_idx=st.session_state.pass_idx,
+                user_question=active_prompt,
+                history=history,
+            )
         st.session_state.chat_messages.append({"role": "assistant", "content": answer})
         st.rerun()
 
 # ---------------------------------------------------------------------------
-# 4. Sticky Top Navigation Bar (Max 4 Links + 1 High-Contrast CTA)
-# ---------------------------------------------------------------------------
-st.markdown(
-    """
-    <div class="ap-navbar">
-        <a href="#overview" class="ap-brand">AquaPulse</a>
-        <div class="ap-nav-links">
-            <a href="#overview">Overview</a>
-            <a href="#features">What You Can Find</a>
-            <a href="#telemetry">Live Telemetry</a>
-            <a href="#b2g-scale">B2G &amp; Scale</a>
-        </div>
-        <a href="#telemetry" class="ap-nav-cta">Inspect Lake Data</a>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-# ---------------------------------------------------------------------------
-# 5. Hero Section (Matches Reference Layout & Selected Pass Snapshot)
+# 4. Hero Section (Matches Reference Layout & Selected Pass Snapshot)
 # ---------------------------------------------------------------------------
 st.markdown(
     f"""
@@ -626,65 +660,8 @@ st.markdown(
 )
 
 # ---------------------------------------------------------------------------
-# 6. Social Proof / Credibility Strip (3 Cards)
+# 5. Interactive Telemetry Explorer
 # ---------------------------------------------------------------------------
-st.markdown(
-    f"""
-    <div class="ap-grid-3">
-        <div class="ap-info-card">
-            <div class="ap-card-title">{len(df)} Satellite Passes</div>
-            <p class="ap-card-text">
-                Curated Sentinel-2 observations from {start_date_str} to {end_date_str}.
-            </p>
-        </div>
-        <div class="ap-info-card">
-            <div class="ap-card-title">Multi-Sensor Fusion</div>
-            <p class="ap-card-text">
-                Combines spectral chlorophyll and turbidity indices with 3-day rainfall and 5-day temperature.
-            </p>
-        </div>
-        <div class="ap-info-card">
-            <div class="ap-card-title">Reproducible CSV Export</div>
-            <p class="ap-card-text">
-                Download the complete time-series dataset for academic modeling and lab validation.
-            </p>
-        </div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-# ---------------------------------------------------------------------------
-# 7. "What You Can Find Here" + Interactive Telemetry Explorer
-# ---------------------------------------------------------------------------
-st.markdown('<h2 id="features" class="ap-section-heading">What You Can Find Here</h2>', unsafe_allow_html=True)
-
-st.markdown(
-    """
-    <div class="ap-grid-3">
-        <div class="ap-info-card">
-            <div class="ap-card-title">Inlet Hotspot Detection</div>
-            <p class="ap-card-text">
-                Tracks 90th-percentile NDCI and NDTI values to flag localized algal buildup near nala inflows.
-            </p>
-        </div>
-        <div class="ap-info-card">
-            <div class="ap-card-title">Weather Lag Attribution</div>
-            <p class="ap-card-text">
-                Links post-rain nutrient runoff, warm surface temperatures, and calm winds to bloom risk scores.
-            </p>
-        </div>
-        <div class="ap-info-card">
-            <div class="ap-card-title">Hover AI Study Guide</div>
-            <p class="ap-card-text">
-                Move your cursor to the right edge of the screen anytime to ask plain-language questions about the data.
-            </p>
-        </div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
 st.markdown('<h2 id="telemetry" class="ap-section-heading">Interactive Telemetry &amp; Spatial Explorer</h2>', unsafe_allow_html=True)
 
 ctrl1, ctrl2, ctrl3 = st.columns([1.2, 1.8, 0.8])
@@ -814,32 +791,10 @@ with col_chart:
     st.plotly_chart(fig, use_container_width=True)
 
 # ---------------------------------------------------------------------------
-# 8. Core Offerings / B2G & Scalability Grid + Footer
+# 6. Footer
 # ---------------------------------------------------------------------------
-st.markdown('<h2 id="b2g-scale" class="ap-section-heading">Deployment &amp; Scalability Roadmap</h2>', unsafe_allow_html=True)
-
 st.markdown(
     """
-    <div class="ap-grid-3">
-        <div class="ap-info-card">
-            <div class="ap-card-title">Municipal Water Boards</div>
-            <p class="ap-card-text">
-                Prioritizes field sampling routes across urban lakes so teams inspect high-risk inlets first.
-            </p>
-        </div>
-        <div class="ap-info-card">
-            <div class="ap-card-title">Aquaculture Operations</div>
-            <p class="ap-card-text">
-                Provides early warning of warm, low-wind algal spikes that threaten dissolved oxygen levels.
-            </p>
-        </div>
-        <div class="ap-info-card">
-            <div class="ap-card-title">IoT Buoy Calibration</div>
-            <p class="ap-card-text">
-                Designed to pair satellite passes with low-cost in-situ sensors for continuous local calibration.
-            </p>
-        </div>
-    </div>
     <div class="ap-footer">
         <div>
             <h4>AquaPulse Environmental Monitoring</h4>
